@@ -41,7 +41,8 @@ git push origin v2.6k-x64
 ```
 
 The release workflow checks that the tag builds the exact version string
-`2.6k-x64` and publishes the Windows executable, help file and Linux host.
+`2.6k-x64` and publishes both Windows clients (`stars.exe` and `stars-de.exe`),
+the English help file and the Linux host.
 Every push to `main` updates the rolling `latest` prerelease. The legacy
 tags and the `2.6j-linux` branch remain available.
 

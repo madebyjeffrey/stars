@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 extern char    aSTRCmpr[];
-extern uint8_t acSTR[];
+extern uint16_t acSTR[];
 extern int16_t aiSTRChunkOffset[];
 extern char    rgSTRLookupTable[];
 

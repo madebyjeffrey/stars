@@ -977,7 +977,7 @@ INT_PTR CALLBACK RaceWizardDlg4(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
     int16_t     i;
     RECT        rc;
     HDC         hdc;
-    char        szT[600];
+    char        szT[3 * sizeof(szLastStrGet)]; // Three translated trait fragments.
     StringId    ids;
     PAINTSTRUCT ps;
     int16_t     cch;

@@ -67,7 +67,7 @@ extern char      szFormatNumber[12];
 extern char      szLastGet[19];
 extern char      szLastMsgGet[256];
 extern char      szLastStrGet[256];
-extern char      szMsgBuf[256];
+extern char      szMsgBuf[2048];
 extern char      szPassLast[16];
 extern char      szRaceFile[16];
 extern char      szRacePass[16];

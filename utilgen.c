@@ -287,7 +287,7 @@ LStreamError:
 }
 
 int16_t AlertSz(char *sz, int16_t mbType) {
-    char szT[256];
+    char szT[1024];
 
     if (ini.fValidate || (ini.fLogging && ini.fGen)) {
         CchSprintf(szT, "Error: %s", sz);

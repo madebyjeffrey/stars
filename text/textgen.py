@@ -44,7 +44,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 CHUNK = 64  # Strings per chunk; the decoders shift by 6.
-MAX_NIBBLES = 255  # acXXX holds lengths in a byte.
+MAX_NIBBLES = 65535  # Translated rows can exceed 255 nibbles.
+MAX_TEXT_BYTES = 255  # Decoders write a NUL-terminated string into 256 bytes.
 
 # (file, array tag, ID prefix, enum, ID format, has message args, output,
 # the header that declares the tables). The tutorial is UI code (win.h).
@@ -152,11 +153,13 @@ def ParseTable(path, prefix, fArgs):
     return rows, ranges
 
 
-def Encode(rows):
+def Encode(rows, max_nibbles=MAX_NIBBLES):
     """Return (compressed bytes, nibble lengths, chunk offsets, lookup table)."""
     cTable = rows[-1].id + 1 if rows else 0
     rgsz = [""] * cTable
     for row in rows:
+        if len(row.text) > MAX_TEXT_BYTES:
+            raise TextError(f"{row.name} exceeds {MAX_TEXT_BYTES} bytes")
         rgsz[row.id] = row.text
     count = collections.Counter("".join(rgsz))
     # Most frequent first; ties by character code so the output is stable.
@@ -178,8 +181,10 @@ def Encode(rows):
             r = rank[ch]
             nibbles += [15] * (r // 15) + [r % 15]
         cLen = len(nibbles) - cBefore
-        if cLen > MAX_NIBBLES:
-            raise TextError("ID {} needs {} nibbles; a string may use at most {}".format(ids, cLen, MAX_NIBBLES))
+        if cLen > max_nibbles:
+            raise TextError("ID {} needs {} nibbles; a string may use at most {}".format(ids, cLen, max_nibbles))
+        if len(nibbles) > 0x7FFF:
+            raise TextError(f"ID {ids} exceeds the decoder's signed 16-bit nibble offset")
         rgcLen.append(cLen)
     if len(nibbles) % 2:
         nibbles.append(0)
@@ -211,7 +216,7 @@ def WriteIfChanged(path, text):
         f.write(text)
 
 
-def Generate(outdir):
+def Generate(outdir, translate=None):
     header = [
         "// " + GENERATED.format("*.txt"),
         "// The IDs of the game's text, included by enums.h.",
@@ -224,7 +229,11 @@ def Generate(outdir):
         rows, _ = ParseTable(os.path.join(HERE, file), prefix, fArgs)
         if not rows:
             raise TextError("text/{} has no rows".format(file))
-        rgb, rgcLen, rgiChunk, lookup = Encode(rows)
+        if translate:
+            if not enum:
+                continue  # Planet names are shared by both builds.
+            translate(tag, rows)
+        rgb, rgcLen, rgiChunk, lookup = Encode(rows, 255 if tag == "PN" else MAX_NIBBLES)
         cTable = len(rgcLen)
         if enum:
             header.append("enum {} {{".format(enum))
@@ -239,13 +248,15 @@ def Generate(outdir):
             for row in rows:
                 rgcArgs[row.id] = row.args
             body.append(FormatArray("char rgcMsgArgs[{}]".format(cTable), rgcArgs))
-        body.append(FormatArray("uint8_t ac{}[{}]".format(tag, cTable), rgcLen))
+        length_type = "uint8_t" if tag == "PN" else "uint16_t"
+        body.append(FormatArray(f"{length_type} ac{tag}[{cTable}]", rgcLen))
         body.append(FormatArray("char a{}Cmpr[{}]".format(tag, len(rgb)), [Signed(b) for b in rgb]))
         body.append(FormatArray("int16_t ai{}ChunkOffset[{}]".format(tag, len(rgiChunk)), rgiChunk))
-        body.append(FormatArray("char rg{}LookupTable[{}]".format(tag, len(lookup)), lookup))
+        body.append(FormatArray("char rg{}LookupTable[{}]".format(tag, len(lookup)), [Signed(b) for b in lookup]))
         outputs[output] = "\n".join(body)
     header += ["#endif", ""]
-    outputs["textids.h"] = "\n".join(header)
+    if not translate:
+        outputs["textids.h"] = "\n".join(header)
     os.makedirs(outdir, exist_ok=True)
     for name, text in outputs.items():
         WriteIfChanged(os.path.join(outdir, name), text)

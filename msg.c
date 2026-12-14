@@ -280,6 +280,12 @@ char *PszFormatString(char *pszFormat, int16_t *pParamsReal) {
             *pch++ = *pszFormat;
         } else {
             pszFormat++;
+            // Translated messages can select a one-based word in the
+            // native argument array. The generator checks each selection.
+            if (*pszFormat >= '1' && *pszFormat <= '7' && pParamsReal) {
+                pParams = pParamsReal + (*pszFormat - '1');
+                pszFormat++;
+            }
             switch (*pszFormat) {
             case 'w':
                 strcpy(pch, szWork);
@@ -296,13 +302,15 @@ char *PszFormatString(char *pszFormat, int16_t *pParamsReal) {
                 case 'f':
                     if (idPlayer != iplrNone) {
                         c = CchSprintf(pch, ".x%d", idPlayer + 1);
-                        goto DoInt;
+                        pch += c;
+                        break;
                     }
                     /* fallthrough */
                 case 't':
                     if (idPlayer != iplrNone) {
                         c = CchSprintf(pch, ".m%d", idPlayer + 1);
-                        goto DoInt;
+                        pch += c;
+                        break;
                     }
                     /* fallthrough */
                 case 'h':
@@ -311,7 +319,8 @@ char *PszFormatString(char *pszFormat, int16_t *pParamsReal) {
                     break;
                 case 'r':
                     c = CchSprintf(pch, ".h%d", idPlayer + 1);
-                    goto DoInt;
+                    pch += c;
+                    break;
                 case 'y':
                     strcat(pch, ".xy");
                     pch += 3;
@@ -328,7 +337,6 @@ char *PszFormatString(char *pszFormat, int16_t *pParamsReal) {
                 goto FinishString;
             case 'i':
                 c = CchSprintf(pch, PCTD, *pParams);
-            DoInt:
                 pch += c;
                 pParams++;
                 break;
@@ -764,7 +772,7 @@ char *PszGetCompressedMessage(MessageId idm) {
     int16_t  iNibble;
     int16_t  i;
     int16_t  iLen;
-    uint8_t *pchLen;
+    uint16_t *pchLen;
     int16_t  iOffset;
     char    *pszOut;
     int16_t  fHigh;

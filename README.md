@@ -82,6 +82,19 @@ This writes `dist/mingw-release/bin/stars.exe` with optimization enabled and
 debug data stripped. Test hooks are disabled in ordinary builds. The MinGW
 presets also build `stars-host.exe`.
 
+For separate English and German Windows clients, configure the release preset
+once, then build either target or both.
+
+```sh
+cmake --preset mingw-release
+cmake --build --preset mingw-release --target stars stars-de
+```
+
+The outputs are `dist/mingw-release/bin/stars.exe` (English) and
+`dist/mingw-release/bin/stars-de.exe` (German preview). Both use the English
+`res/stars!.hlp`. See [German localization](localization/de/README.md) for
+the translation files and validation rules.
+
 ### stars-host
 
 `stars-host` is the game's host without its windows: it creates universes,
@@ -116,10 +129,11 @@ Where `stars-host` differs from `stars.exe`:
 
 ## GitHub Actions
 
-Every push to `main` builds the optimized MinGW Release executable and updates
+Every push to `main` builds both Windows clients and updates
 the rolling [`latest` prerelease](https://github.com/sirgwain/stars/releases/tag/latest).
-Both `stars.exe` and `stars!.hlp` are attached; download them into the same
-directory. `stars-host-linux-x64.tar.gz` holds `stars-host` for x86-64 Linux,
+Download `stars.exe` for English or `stars-de.exe` for the German preview.
+Place the English help file `stars!.hlp` beside the executable.
+`stars-host-linux-x64.tar.gz` holds `stars-host` for x86-64 Linux,
 built with gcc and linked statically after its unit tests pass. Superseded
 main builds remain available as workflow artifacts.
 

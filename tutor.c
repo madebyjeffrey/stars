@@ -164,7 +164,7 @@ void DrawTutorText(HWND hwnd) {
         cch = CchTutorString(rgch, tutor.idt + didt);
         if (cch == 1)
             break;
-        fPara = isupper(rgch[0]);
+        fPara = isupper((unsigned char)rgch[0]);
         if (fPara) {
             xLeft = rc.left;
             if (didt != 0) {

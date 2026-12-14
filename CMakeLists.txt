@@ -47,7 +47,7 @@ target_link_libraries(stars_core PUBLIC stars_options)
 
 # The command-line host: the game code and host.c, no windows.
 add_executable(stars-host host.c hostui.c)
-target_link_libraries(stars-host PRIVATE stars_core)
+target_link_libraries(stars-host PRIVATE stars_core stars_english)
 set_target_properties(stars-host PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
@@ -131,9 +131,13 @@ add_custom_target(stars_data DEPENDS ${STARS_DATA_OUTPUTS})
 
 # Everything that includes enums.h needs textids.h and dataids.h first.
 add_dependencies(stars_options stars_text stars_data)
-target_sources(stars_core PRIVATE
+add_library(stars_english OBJECT
+    text/labels.c
     "${STARS_GENERATED_DIR}/text_strings.c"
     "${STARS_GENERATED_DIR}/text_messages.c"
+)
+target_link_libraries(stars_english PRIVATE stars_options)
+target_sources(stars_core PRIVATE
     "${STARS_GENERATED_DIR}/text_planets.c"
     "${STARS_GENERATED_DIR}/data_tables.c"
 )
@@ -185,7 +189,7 @@ if(NOT WIN32)
         foreach(STARS_UNIT_TEST ${STARS_UNIT_TESTS})
             get_filename_component(STARS_TEST_NAME "${STARS_UNIT_TEST}" NAME_WE)
             add_executable(${STARS_TEST_NAME} "${STARS_UNIT_TEST}" tests/unit/stars_test.c hostui.c)
-            target_link_libraries(${STARS_TEST_NAME} PRIVATE stars_core)
+            target_link_libraries(${STARS_TEST_NAME} PRIVATE stars_core stars_english)
             target_include_directories(${STARS_TEST_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit")
             target_compile_definitions(${STARS_TEST_NAME} PRIVATE STARS_TEST_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/golden")
             set_target_properties(${STARS_TEST_NAME} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${STARS_TEST_DIR}")
@@ -197,21 +201,40 @@ if(NOT WIN32)
     return()
 endif()
 
-add_library(stars_ui OBJECT ${STARS_UI_SOURCES} "${STARS_GENERATED_DIR}/text_tutorial.c")
+add_library(stars_english_tutorial OBJECT "${STARS_GENERATED_DIR}/text_tutorial.c")
+target_link_libraries(stars_english_tutorial PRIVATE stars_options)
+add_library(stars_ui OBJECT ${STARS_UI_SOURCES})
 target_link_libraries(stars_ui PUBLIC stars_options)
 target_link_libraries(stars_ui PUBLIC user32 gdi32 comdlg32)
 add_dependencies(stars_ui stars_version)
 
+# Only the tables and resource file differ between the Windows clients.
+set(STARS_GERMAN_CSV "${CMAKE_CURRENT_SOURCE_DIR}/localization/de/german.csv"
+    CACHE FILEPATH "German translation catalogue")
+set(STARS_DE_DIR "${STARS_GENERATED_DIR}/de")
+set(STARS_DE_FILES labels.c text_strings.c text_messages.c text_tutorial.c stars.rc)
+list(TRANSFORM STARS_DE_FILES PREPEND "${STARS_DE_DIR}/")
+add_custom_command(
+    OUTPUT ${STARS_DE_FILES}
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/text/german.py" "${STARS_DE_DIR}" "${STARS_GERMAN_CSV}"
+    DEPENDS text/german.py text/textgen.py "${STARS_GERMAN_CSV}" localization/de/fixes.csv
+            localization/de/captions.csv localization/de/names.csv res/stars.rc res/resource.h ${STARS_TEXT_SOURCES}
+    COMMENT "Building German text and Windows resources"
+    VERBATIM
+)
+add_executable(stars-de WIN32 EXCLUDE_FROM_ALL ${STARS_DE_FILES})
+target_link_libraries(stars-de PRIVATE stars_core stars_ui)
+
 add_executable(stars WIN32 res/stars.rc)
-target_link_libraries(stars PRIVATE stars_core stars_ui)
-set_target_properties(stars PROPERTIES
+target_link_libraries(stars PRIVATE stars_core stars_ui stars_english stars_english_tutorial)
+set_target_properties(stars stars-de PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
 # MinGW runtime objects can contain debug data even in a Release build.
-target_link_options(stars PRIVATE
-    $<$<CONFIG:Release>:LINKER:--strip-debug>
-)
+foreach(client stars stars-de)
+    target_link_options(${client} PRIVATE $<$<CONFIG:Release>:LINKER:--strip-debug>)
+endforeach()
 
 # The tutorial runner reads this observer to drive real UI controls.
 option(STARS_TEST_TUTORIAL "Expose read-only tutorial state for AutoHotkey tests" OFF)
@@ -234,7 +257,7 @@ file(GLOB_RECURSE STARS_RESOURCE_FILES CONFIGURE_DEPENDS
 list(REMOVE_ITEM STARS_RESOURCE_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/res/stars.rc"
 )
-set_source_files_properties(res/stars.rc PROPERTIES
+set_source_files_properties(res/stars.rc "${STARS_DE_DIR}/stars.rc" PROPERTIES
     OBJECT_DEPENDS "${STARS_RESOURCE_FILES};${STARS_GENERATED_DIR}/version.h"
 )
 
@@ -266,7 +289,7 @@ if(STARS_BUILD_TESTS)
     foreach(STARS_UNIT_TEST ${STARS_UNIT_TESTS})
         get_filename_component(STARS_TEST_NAME "${STARS_UNIT_TEST}" NAME_WE)
         add_executable(${STARS_TEST_NAME} "${STARS_UNIT_TEST}" tests/unit/stars_test.c res/stars.rc)
-        target_link_libraries(${STARS_TEST_NAME} PRIVATE stars_core stars_ui)
+        target_link_libraries(${STARS_TEST_NAME} PRIVATE stars_core stars_ui stars_english stars_english_tutorial)
         # Message boxes would wait for a click; stars_test.c records them.
         target_link_options(${STARS_TEST_NAME} PRIVATE "LINKER:--wrap=AlertSz")
         target_include_directories(${STARS_TEST_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit")
@@ -282,7 +305,7 @@ if(STARS_BUILD_TESTS)
     endforeach()
     # Games to open by hand (tests/scenarios, make scenario).
     add_executable(stars_scenario tests/scenarios/scenarios.c tests/unit/stars_test.c res/stars.rc)
-    target_link_libraries(stars_scenario PRIVATE stars_core stars_ui)
+    target_link_libraries(stars_scenario PRIVATE stars_core stars_ui stars_english stars_english_tutorial)
     target_link_options(stars_scenario PRIVATE "LINKER:--wrap=AlertSz")
     target_include_directories(stars_scenario PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit")
     set_target_properties(stars_scenario PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${STARS_TEST_DIR}")

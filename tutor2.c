@@ -4,7 +4,7 @@ int16_t CchTutorString(char *pchOut, TutorId idt) {
     int16_t  iOffset;
     int16_t  fHigh;
     int16_t  iChunk;
-    uint8_t *pchLen;
+    uint16_t *pchLen;
     int16_t  iBuild;
     int16_t  iNibble;
     int16_t  i;

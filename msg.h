@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 extern char    rgcMsgArgs[];
-extern uint8_t acMSG[];
+extern uint16_t acMSG[];
 extern char    aMSGCmpr[];
 extern char    rgMSGLookupTable[];
 extern int16_t aiMSGChunkOffset[];

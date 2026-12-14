@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <windows.h>
 
-extern uint8_t acTUT[];
+extern uint16_t acTUT[];
 extern char    aTUTCmpr[];
 extern int16_t aiTUTChunkOffset[];
 extern char    rgTUTLookupTable[];

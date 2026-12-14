@@ -53,6 +53,22 @@ jobs:
             exit 1
           fi
 
+      - name: Build German Windows preview
+        run: |
+          cmake --build --preset mingw-release --target stars-de --parallel 2
+          test -s dist/mingw-release/bin/stars-de.exe
+          cp dist/mingw-release/bin/stars-de.exe dist/release/
+
+      - name: Save German Windows preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: stars-windows-x64-de-${{ github.sha }}
+          path: |
+            dist/release/stars-de.exe
+            dist/release/stars!.hlp
+          if-no-files-found: error
+          retention-days: 30
+
       # stars-host, the game's host without windows, for x86-64 Linux. The
       # runner's gcc gives x87 long double, which turn generation needs.
       # It links statically so it runs on older glibc. Refs from before
@@ -96,7 +112,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           commit=$(git rev-parse HEAD)
-          assets=(dist/release/stars.exe 'dist/release/stars!.hlp')
+          assets=(dist/release/stars.exe dist/release/stars-de.exe 'dist/release/stars!.hlp')
           if [[ -n "${STARS_HOST_ASSET:-}" ]]; then
             assets+=("$STARS_HOST_ASSET")
           fi
@@ -120,7 +136,8 @@ jobs:
             cat > dist/release/notes.md <<EOF
           Stars! $STARS_DISPLAY: Windows x86-64 optimized Release build, built from main.
 
-          Download stars.exe and stars!.hlp into the same directory.
+          Choose stars.exe for English or stars-de.exe for the German preview.
+          Download the English help file stars!.hlp into the same directory as the executable.
 
           stars-host-linux-x64.tar.gz holds stars-host, the game's host without
           windows, for x86-64 Linux. It takes stars.exe's host command line
